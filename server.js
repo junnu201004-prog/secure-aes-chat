@@ -1,25 +1,34 @@
-const WebSocket = require("ws")
+const express = require("express");
+const http = require("http");
+const WebSocket = require("ws");
+const path = require("path");
 
-const server = new WebSocket.Server({port:3000})
+const app = express();
+const server = http.createServer(app);
+const wss = new WebSocket.Server({ server });
 
-let clients = []
+// serve HTML, CSS, JS files
+app.use(express.static(path.join(__dirname)));
 
-server.on("connection",socket=>{
+let clients = [];
 
-clients.push(socket)
+wss.on("connection", (ws) => {
+  clients.push(ws);
 
-socket.on("message",message=>{
+  ws.on("message", (message) => {
+    clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(message.toString());
+      }
+    });
+  });
 
-clients.forEach(client=>{
+  ws.on("close", () => {
+    clients = clients.filter((c) => c !== ws);
+  });
+});
 
-if(client.readyState===WebSocket.OPEN){
-
-client.send(message.toString())
-
-}
-
-})
-
-})
-
-})
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+  console.log("Server running on port " + PORT);
+});
